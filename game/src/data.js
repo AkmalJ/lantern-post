@@ -60,17 +60,25 @@ LP.SORTIES = [
    acceleration and top speed, lift scales climb and stall margin,
    roll scales turn rate, armour soaks damage, tank is real fuel,
    burn scales fuel consumption. */
+/* shape picks a genuinely different airframe mesh in models.js (showcase
+   AND flight): kestrel high-wing tricycle, heron parasol twin-float boat
+   hull, swift low swept wing + V-tail, freighter twin-engine cargo hull.
+   gearY is the local underside (wheel/float bottom) for stage parking. */
 LP.PLANES = [
   { name: 'Kestrel Post', role: 'BALANCED MAILPLANE', note: 'the honest starter — no surprises',
+    shape: 'kestrel', showcaseScale: 1.86, gearY: -9.45,
     price: 0, power: 1.00, lift: 1.00, roll: 1.00, armour: 0, tank: 100, burn: 1.00,
     main: [243, 234, 214], accent: [176, 42, 38], dark: [74, 52, 44] },
-  { name: 'Sungai Heron', role: 'RIVER FLOATPLANE', note: 'floats slow, shrugs off splashes',
+  { name: 'Sungai Heron', role: 'RIVER FLOATPLANE', note: 'twin floats, shrugs off splashes',
+    shape: 'heron', showcaseScale: 1.68, gearY: -9.3,
     price: 40, power: 0.96, lift: 1.08, roll: 0.95, armour: 1, tank: 110, burn: 1.02,
     main: [238, 242, 236], accent: [22, 110, 116], dark: [40, 66, 70] },
-  { name: 'Terrace Swift', role: 'CLIPPED COURIER', note: 'fast between rings, thirsty',
+  { name: 'Terrace Swift', role: 'CLIPPED COURIER', note: 'low clipped wing, fast, thirsty',
+    shape: 'swift', showcaseScale: 2.02, gearY: -8.4,
     price: 65, power: 1.14, lift: 0.94, roll: 1.18, armour: 0, tank: 90, burn: 1.12,
     main: [246, 236, 214], accent: [214, 124, 32], dark: [86, 56, 36] },
-  { name: 'Senja Freighter', role: 'HEAVY HAULER', note: 'armoured, long tank',
+  { name: 'Senja Freighter', role: 'HEAVY DUSK HAULER', note: 'twin engines, cargo hull, slow roll',
+    shape: 'freighter', showcaseScale: 1.62, gearY: -9.2,
     price: 95, power: 1.04, lift: 1.02, roll: 0.82, armour: 2, tank: 130, burn: 1.20,
     main: [240, 232, 220], accent: [96, 58, 128], dark: [58, 44, 66] }
 ];

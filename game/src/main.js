@@ -1,9 +1,12 @@
 'use strict';
 /* LANTERN POST — boot, input, cameras, render loop, screen dispatch,
-   and deterministic shot states used for the entry screenshots
-   (?shot=1..4, ?screen=garage|board|title|refits|turnaround|recorder).
-   The same states are reachable by playing; shots only park the
-   plane in front of the camera. */
+   and deterministic shot states used for the entry screenshots, in
+   exact-4 order: ?shot=1|cover winding mail run, ?shot=2|dusk landing
+   (sortie 12, MAIL AWAY, gates 6/6), ?shot=3|board sortie choice map,
+   ?shot=4|garage showcase (Kestrel Post fitted on the stage).
+   ?shot=cockpit and ?shot=bank keep those states; ?screen=garage
+   previews the Terrace Swift. The same states are reachable by
+   playing; shots only park the plane in front of the camera. */
 LP.debugState = function () {
   var S = LP.S;
   return {
@@ -115,18 +118,33 @@ LP.setupShot = function (params) {
     S.plane.airborne = true; S.phase = 'fly'; S.plane.propAngle = 0.7;
     S.mouse.x = 640; S.mouse.y = 360;
   }
-  if (shot === '1') {
+  if (shot === '1' || shot === 'cover') {
     park(0, -368, 130, -24, 0.15, 0.4, 55, 0.92);
     S.timer = 138; S.score = 0;
     LP.setHeadline('WINDING MAIL RUN', 'CLIMB/DIVE LANTERN RINGS — LAND AT KAMPUNG EMBUN', 99);
-  } else if (shot === '2') {
+  } else if (shot === '2' || shot === 'dusk') {
+    park(11, -74, 116, -1652, 0.12, -0.32, 46, 0.58);
+    S.camSide = 10; S.lookY = -4;
+    S.gates.forEach(function (g) { g.state = 'passed'; });
+    S.gatesHit = 6; S.mailDone = 1; S.pouchesLeft = 1;
+    S.timer = 47; S.score = 26400; S.fuel = 41;
+    LP.setHeadline('MAIL AWAY!', 'LAST POUCH OVER HANGGAR SENJA · STRIP AHEAD', 99);
+  } else if (shot === '3' || shot === 'board') {
+    S.screen = 'board'; S.selectedSortie = 2; S.sortiesFlown = 2;
+    S.grades = { 0: 'S', 1: 'A' }; S.stamps = 60;
+  } else if (shot === 'cockpit') {
     park(0, 6, 80, -1738, 0.01, 0.02, 38, 0.42);
     S.camera = 'cockpit'; S.flaps = true;
     S.gates.forEach(function (g, i) { if (i < 5) g.state = 'passed'; });
     S.gatesHit = 5; S.mailDone = 1; S.pouchesLeft = 1;
     S.timer = 64; S.score = 18900; S.fuel = 58;
     LP.setHeadline('FINAL APPROACH', 'FLAPS DOWN · LANTERNS LINE THE STRIP · LAND SLOW', 99);
-  } else if (shot === '3') {
+  } else if (shot === '4' || shot === 'garage') {
+    /* showcase shot: the Kestrel Post herself, fitted, on the stage */
+    S.screen = 'garage'; S.stamps = 200;
+    S.ownedPlanes = [true, false, false, false];
+    S.planeId = 0; S.previewPlaneId = 0; S.garageMsg = '';
+  } else if (shot === 'bank') {
     park(2, -318, 268, -1046, 0.52, 0.55, 62, 0.8);
     S.camSide = -28; S.lookY = -16;
     S.gates.forEach(function (g, i) { if (i < 3) g.state = 'passed'; });
@@ -134,13 +152,6 @@ LP.setupShot = function (params) {
     S.timer = 92; S.score = 9800; S.fuel = 74;
     LP.setHeadline('FRONT CLOSING!', '1 DIVERT WIDE (+20S, CALM AIR) · 2 PUSH (+800, ROUGH AIR)', 99);
     LP.setRadio(LP.front().keeper, LP.front().pushQuote);
-  } else if (shot === '4') {
-    park(11, -74, 116, -1652, 0.12, -0.32, 46, 0.58);
-    S.camSide = 10; S.lookY = -4;
-    S.gates.forEach(function (g) { g.state = 'passed'; });
-    S.gatesHit = 6; S.mailDone = 1; S.pouchesLeft = 1;
-    S.timer = 47; S.score = 26400; S.fuel = 41;
-    LP.setHeadline('MAIL AWAY!', 'LAST POUCH OVER HANGGAR SENJA · STRIP AHEAD', 99);
   } else if (screen === 'garage') {
     S.screen = 'garage'; S.stamps = 96;
     S.ownedPlanes = [true, true, false, false]; S.planeId = 1; S.previewPlaneId = 2;
@@ -273,13 +284,18 @@ LP.boot = function () {
     var p = S.plane, cam, look, up = [0, 1, 0];
     var dyn = new LP.Mesh();
     if (S.screen === 'garage') {
-      cam = [0, 40, -94]; look = [0, 27, 12];
-      LP.buildShowroom(dyn, LP.PLANES[S.previewPlaneId], S.time);
-      var sway = Math.sin(S.time * 0.35) * 0.22;
-      var planeXf = LP.xform([0, 25.4, 6], -1.02 + sway, 0, 0, 1.72);
-      LP.buildPlane(dyn, planeXf, LP.PLANES[S.previewPlaneId],
-        { propAngle: S.time * 2.4, propBlur: 0.07, pouches: 2 });
-      dyn.disc(LP.XF_IDENTITY, 0, 9.45, 6, 34, [20, 30, 30], 0, 0.3, 24);
+      /* camera square to the gallery wall; hero parked in horizontal
+         profile on the turntable, nose left, gentle turntable sway */
+      cam = [0, 40, -88]; look = [0, 28, 26];
+      var heroDef = LP.PLANES[S.previewPlaneId];
+      LP.buildShowroom(dyn, heroDef, S.time);
+      var sway = Math.sin(S.time * 0.35) * 0.03;
+      var heroScale = heroDef.showcaseScale || 1.8;
+      var heroY = 15.3 - (heroDef.gearY || -9) * heroScale;
+      var planeXf = LP.xform([0, heroY, 10], 1.24 + sway, 0, 0, heroScale);
+      LP.buildPlane(dyn, planeXf, heroDef,
+        { hero: true, propAngle: 0.65 + S.time * 0.6, propBlur: 0, pouches: 0 });
+      dyn.disc(LP.XF_IDENTITY, 2, 15.32, 12, 30, [18, 28, 28], 0, 0.3, 26);
     } else if (S.screen === 'fly' && p) {
       var fwd = [Math.sin(p.heading), 0, -Math.cos(p.heading)];
       var right = [Math.cos(p.heading), 0, Math.sin(p.heading)];

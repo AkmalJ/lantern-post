@@ -65,59 +65,144 @@ LP.drawTitle = function (c) {
 
 LP.drawBoard = function (c) {
   var S = LP.S, ui = LP.ui;
-  c.fillStyle = 'rgba(10,24,26,0.55)'; c.fillRect(0, 0, 1280, 720);
+  /* deep valley backdrop wash so the paper cards sit in the world */
+  var bg = c.createLinearGradient(0, 104, 0, 720);
+  bg.addColorStop(0, 'rgba(9,28,30,0.72)'); bg.addColorStop(0.6, 'rgba(12,34,34,0.6)');
+  bg.addColorStop(1, 'rgba(24,30,28,0.78)');
+  c.fillStyle = bg; c.fillRect(0, 0, 1280, 720);
   ui.screenHeader(c, 'Sortie Board', '12 DAWN-MAIL RUNS UP THE TERRACED VALLEY — PICK A ROUTE, THEN FLY IT');
+  var lightCol = { dawn: '#e8873a', day: '#3d8fa8', dusk: '#8a4a72' };
   LP.SORTIES.forEach(function (so, i) {
     var col = i % 2, row = (i / 2) | 0;
     var x = 44 + col * 352, y = 126 + row * 88, w = 338, h = 78;
     var sel = i === S.selectedSortie;
     ui.paper(c, x, y, w, h);
-    if (sel) { c.strokeStyle = LP.RED; c.lineWidth = 3.4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); }
-    ui.text(c, LP.pad(i + 1, 2), x + 18, y + 34, 'bold 19px "Courier New", monospace', sel ? LP.RED : '#8a6f42');
-    var cardTitle = so.from + ' → ' + so.to;
-    c.font = 'bold 15px Georgia, serif';
-    while (c.measureText(cardTitle).width > w - 128 && cardTitle.length > 6) cardTitle = cardTitle.slice(0, -2);
-    ui.text(c, cardTitle, x + 56, y + 33, c.font, LP.INK);
-    ui.tracked(c, so.light.toUpperCase() + ' · ' + LP.FRONTS[so.front].name.toUpperCase(),
-      x + 56, y + 58, 'bold 10.5px Arial', '#7a6440', 'left', 1.2);
-    if (S.grades[i]) {
-      c.strokeStyle = LP.TEAL; c.lineWidth = 2.2;
-      c.beginPath(); c.arc(x + w - 34, y + 30, 17, 0, 7); c.stroke();
-      ui.text(c, S.grades[i], x + w - 34, y + 38, 'bold 19px Georgia, serif', LP.TEAL, 'center');
-    } else {
-      ui.tracked(c, 'OPEN', x + w - 18, y + 30, 'bold 11px Arial', '#8a6f42', 'right', 1.6);
+    if (sel) {
+      c.fillStyle = 'rgba(176,52,40,0.1)'; c.fillRect(x + 5, y + 5, w - 10, h - 10);
+      c.strokeStyle = LP.RED; c.lineWidth = 3.4; c.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      c.fillStyle = LP.RED;
+      c.beginPath(); c.moveTo(x + w - 26, y + 2); c.lineTo(x + w - 2, y + 2);
+      c.lineTo(x + w - 2, y + 26); c.closePath(); c.fill();
     }
-    ui.text(c, LP.fmtTime(so.time), x + w - 18, y + 58, 'bold 14px "Courier New", monospace', LP.INK, 'right');
+    /* light band down the left edge + numbered badge */
+    c.fillStyle = lightCol[so.light] || '#8a6f42';
+    c.fillRect(x + 5, y + 5, 6, h - 10);
+    c.strokeStyle = sel ? LP.RED : '#a68a58'; c.lineWidth = 1.8;
+    c.beginPath(); c.arc(x + 34, y + 30, 16, 0, 7); c.stroke();
+    ui.text(c, LP.pad(i + 1, 2), x + 34, y + 37, 'bold 16px "Courier New", monospace',
+      sel ? LP.RED : '#8a6f42', 'center');
+    var cardTitle = so.from + ' → ' + so.to;
+    c.font = 'bold 15.5px Georgia, serif';
+    while (c.measureText(cardTitle).width > w - 132 && cardTitle.length > 6) cardTitle = cardTitle.slice(0, -2);
+    ui.text(c, cardTitle, x + 60, y + 30, c.font, LP.INK);
+    ui.tracked(c, so.light.toUpperCase() + ' · ' + LP.FRONTS[so.front].name.toUpperCase(),
+      x + 60, y + 49, 'bold 10.5px Arial', '#7a6440', 'left', 1.2);
+    /* mini route: DEP dot, six lantern gates, ARR diamond */
+    var rx0 = x + 60, rx1 = x + w - 118, ry = y + 65;
+    c.strokeStyle = 'rgba(176,52,40,0.75)'; c.lineWidth = 1.8; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(rx0, ry);
+    for (var gi = 0; gi < 6; gi++) {
+      c.lineTo(rx0 + (rx1 - rx0) * (gi + 1) / 7, ry + (gi % 2 ? 3.4 : -3.4));
+    }
+    c.lineTo(rx1, ry); c.stroke(); c.setLineDash([]);
+    c.fillStyle = LP.INK; c.beginPath(); c.arc(rx0, ry, 3, 0, 7); c.fill();
+    for (var gj = 0; gj < 6; gj++) {
+      c.fillStyle = '#e8a33d';
+      c.beginPath(); c.arc(rx0 + (rx1 - rx0) * (gj + 1) / 7, ry + (gj % 2 ? 3.4 : -3.4), 2.9, 0, 7); c.fill();
+    }
+    c.save(); c.translate(rx1, ry); c.rotate(Math.PI / 4);
+    c.fillStyle = LP.TEAL; c.fillRect(-3.6, -3.6, 7.2, 7.2); c.restore();
+    ui.tracked(c, (LP.FRONTS[so.front].kt + so.windAdd) + ' KT WIND',
+      x + w - 18, y + 68, 'bold 10px Arial', '#7a6440', 'right', 1.1);
+    if (S.grades[i]) {
+      c.save(); c.translate(x + w - 36, y + 28); c.rotate(-0.14);
+      c.strokeStyle = LP.TEAL; c.lineWidth = 2.4;
+      c.beginPath(); c.arc(0, 0, 16, 0, 7); c.stroke();
+      ui.text(c, S.grades[i], 0, 7, 'bold 19px Georgia, serif', LP.TEAL, 'center');
+      c.restore();
+    } else {
+      ui.tracked(c, 'OPEN', x + w - 18, y + 28, 'bold 11px Arial', '#8a6f42', 'right', 1.6);
+    }
+    ui.text(c, LP.fmtTime(so.time), x + w - 18, y + 49, 'bold 15px "Courier New", monospace', LP.INK, 'right');
     S.buttons.push({ x: x, y: y, w: w, h: h, action: 'select-sortie', data: i });
   });
   var so2 = LP.SORTIES[S.selectedSortie], front = LP.FRONTS[so2.front];
-  ui.paper(c, 772, 126, 464, 356);
-  ui.tracked(c, 'ROUTE MANIFEST · SORTIE ' + (S.selectedSortie + 1) + ' OF 12', 798, 158, 'bold 11px Arial', LP.RED, 'left', 2);
-  ui.text(c, so2.from + ' → ' + so2.to, 796, 192, 'bold 25px Georgia, serif', LP.INK);
+  ui.paper(c, 772, 126, 464, 452);
+  c.fillStyle = lightCol[so2.light] || '#8a6f42'; c.fillRect(777, 131, 454, 7);
+  ui.tracked(c, 'ROUTE MANIFEST · SORTIE ' + (S.selectedSortie + 1) + ' OF 12', 798, 164, 'bold 11px Arial', LP.RED, 'left', 2);
+  ui.text(c, so2.from + ' → ' + so2.to, 796, 198, 'bold 26px Georgia, serif', LP.INK);
   var rows = [
-    ['LIGHT', so2.light], ['LANTERN GATES', '6'],
+    ['LIGHT', so2.light], ['LANTERN GATES', '6 winding rings'],
     ['WIND FRONT', front.name + ' · ' + (front.kt + so2.windAdd) + ' kt'],
     ['LANTERNS OUT', LP.fmtTime(so2.time)], ['STAMPS IN PURSE', String(S.stamps)],
     ['SORTIES FLOWN', S.sortiesFlown + ' / 12']
   ];
   rows.forEach(function (row, i) {
-    var ry = 226 + i * 27;
+    var ry = 230 + i * 25;
     ui.tracked(c, row[0], 798, ry, 'bold 11.5px Arial', '#5a4a30', 'left', 1.6);
     ui.leader(c, 798 + row[0].length * 8.6 + 10, 1030, ry - 3);
     ui.text(c, row[1], 1210, ry, '600 16px Arial', LP.INK, 'right');
   });
-  ui.text(c, '\u201C' + so2.note + '\u201D', 798, 404, 'italic 16px Georgia, serif', '#5a4a30');
-  ui.tracked(c, 'MAIL ABOARD', 798, 430, 'bold 11px Arial', LP.RED, 'left', 2);
+  ui.text(c, '\u201C' + so2.note + '\u201D', 798, 392, 'italic 16px Georgia, serif', '#5a4a30');
+  ui.tracked(c, 'MAIL ABOARD', 798, 418, 'bold 11px Arial', LP.RED, 'left', 2);
   so2.mail.forEach(function (m, i) {
-    var my2 = 452 + i * 22;
+    var my2 = 440 + i * 22;
     ui.rect(c, 798, my2 - 12, 20, 14, '#7a4a9e');
     c.strokeStyle = '#f3ead2'; c.lineWidth = 1.4;
     c.beginPath(); c.moveTo(798, my2 - 12); c.lineTo(808, my2 - 3); c.lineTo(818, my2 - 12); c.stroke();
     ui.text(c, m + ' — for ' + (i === 0 ? so2.from : so2.to), 828, my2, '600 15px Arial', LP.INK);
   });
-  ui.button(c, 772, 500, 464, 56, 'FLY THIS SORTIE', 'fly', { red: true, fontSize: 19 });
-  ui.button(c, 772, 570, 224, 50, 'PLANE GARAGE', 'garage', { fontSize: 15 });
-  ui.button(c, 1012, 570, 224, 50, 'TITLE', 'title', { fontSize: 15 });
+  /* route map inset: survey hills, teal river, dashed red course */
+  var mx = 798, my3 = 486, mw = 412, mh = 76;
+  ui.rect(c, mx, my3, mw, mh, '#efe6c8', '#8a6f42', 1.6);
+  c.save(); c.beginPath(); c.rect(mx + 2, my3 + 2, mw - 4, mh - 4); c.clip();
+  [-1, 1].forEach(function (side) {
+    for (var layer = 0; layer < 3; layer++) {
+      c.fillStyle = ['rgba(126,158,92,0.5)', 'rgba(104,140,80,0.55)', 'rgba(82,120,68,0.6)'][layer];
+      c.beginPath();
+      var ex = side < 0 ? mx + 86 - layer * 26 : mx + mw - 86 + layer * 26;
+      if (side < 0) {
+        c.moveTo(mx, my3); c.quadraticCurveTo(ex + 26, my3 + mh / 2, mx, my3 + mh);
+      } else {
+        c.moveTo(mx + mw, my3); c.quadraticCurveTo(ex - 26, my3 + mh / 2, mx + mw, my3 + mh);
+      }
+      c.closePath(); c.fill();
+    }
+  });
+  c.lineCap = 'round';
+  [['rgba(250,244,222,0.9)', 7], ['#2e7d8c', 4.2]].forEach(function (style) {
+    c.strokeStyle = style[0]; c.lineWidth = style[1]; c.beginPath();
+    for (var ri = 0; ri <= 16; ri++) {
+      var rxx = mx + mw / 2 + Math.sin(ri / 16 * Math.PI * 2.4) * 34;
+      var ryy = my3 + mh - ri / 16 * mh;
+      if (ri === 0) c.moveTo(rxx, ryy); else c.lineTo(rxx, ryy);
+    }
+    c.stroke();
+  });
+  var gatePts = LP.GATE_X.map(function (gx, gi) {
+    return [mx + mw / 2 + gx / 720 * (mw / 2 - 34), my3 + mh - 12 - gi * (mh - 24) / 5];
+  });
+  [['rgba(250,244,222,0.95)', 5], ['#b03327', 2.8]].forEach(function (style) {
+    c.strokeStyle = style[0]; c.lineWidth = style[1]; c.setLineDash([6, 4]); c.beginPath();
+    c.moveTo(mx + mw / 2, my3 + mh - 6);
+    gatePts.forEach(function (p) { c.lineTo(p[0], p[1]); });
+    c.lineTo(mx + mw / 2, my3 + 7); c.stroke(); c.setLineDash([]);
+  });
+  gatePts.forEach(function (p, gi) {
+    c.save(); c.translate(p[0], p[1]); c.rotate(Math.PI / 4);
+    c.fillStyle = '#f0a83e'; c.fillRect(-5.4, -5.4, 10.8, 10.8);
+    c.strokeStyle = '#fff6e0'; c.lineWidth = 1.5; c.strokeRect(-5.4, -5.4, 10.8, 10.8);
+    c.restore();
+    ui.text(c, String(gi + 1), p[0], p[1] + 3.4, 'bold 9.5px Arial', '#fffaf0', 'center');
+  });
+  c.restore();
+  ui.rect(c, mx + 8, my3 + mh - 24, 52, 17, 'rgba(250,244,222,0.96)', '#8a6f42', 1.1);
+  ui.tracked(c, 'DEP 18', mx + 34, my3 + mh - 12, 'bold 10px Arial', LP.INK, 'center', 1.1);
+  ui.rect(c, mx + mw - 60, my3 + 7, 52, 17, 'rgba(250,244,222,0.96)', '#8a6f42', 1.1);
+  ui.tracked(c, 'ARR 36', mx + mw - 34, my3 + 19, 'bold 10px Arial', LP.INK, 'center', 1.1);
+  ui.button(c, 772, 588, 464, 48, 'FLY THIS SORTIE', 'fly', { red: true, fontSize: 19 });
+  ui.button(c, 772, 644, 224, 42, 'PLANE GARAGE', 'garage', { fontSize: 15 });
+  ui.button(c, 1012, 644, 224, 42, 'TITLE', 'title', { fontSize: 15 });
   ui.tracked(c, 'EVERY SORTIE: TAKE OFF · 6 WINDING LANTERNS · 2 MAIL DROPS · 1 DECISION · LAND',
     400, 684, 'bold 11.5px Arial', 'rgba(246,238,218,0.92)', 'center', 1.6);
 };
@@ -125,7 +210,7 @@ LP.drawBoard = function (c) {
 LP.drawGarage = function (c) {
   var S = LP.S, ui = LP.ui;
   var preview = LP.PLANES[S.previewPlaneId], fitted = LP.PLANES[S.planeId];
-  ui.screenHeader(c, 'Plane Garage', 'SHOWCASE SHOWROOM · HANGAR NO. 1 · 4 MAIL PLANES ON THE PLINTH · STAMPS IN PURSE: ' + S.stamps);
+  ui.screenHeader(c, 'Plane Garage', 'LUXURY SHOWCASE GALLERY · HANGAR NO. 1 · 4 MAIL PLANES ON THE STAGE · STAMPS IN PURSE: ' + S.stamps);
   /* register */
   ui.paper(c, 36, 126, 292, 470);
   ui.tracked(c, 'AIRCRAFT REGISTER', 58, 156, 'bold 11px Arial', LP.RED, 'left', 2.2);
@@ -134,9 +219,54 @@ LP.drawGarage = function (c) {
     var y = 202 + i * 96, x = 52, w = 260, h = 86;
     var sel = i === S.previewPlaneId;
     ui.rect(c, x, y, w, h, sel ? '#fbf4de' : '#efe3c4', sel ? LP.RED : '#a68a58', sel ? 3 : 1.4);
-    /* livery swatch */
-    ui.rect(c, x + 14, y + 16, 46, 34, LP.css(pl.main), '#6a5636', 1.4);
-    c.fillStyle = LP.css(pl.accent); c.fillRect(x + 14, y + 36, 46, 14);
+    /* register silhouette: each airframe's own side profile */
+    ui.rect(c, x + 14, y + 16, 46, 34, '#17383a', '#6a5636', 1.4);
+    (function () {
+      var sx = x + 17, sy = y + 33, cream = LP.css(pl.main), acc = LP.css(pl.accent);
+      c.fillStyle = cream; c.strokeStyle = cream; c.lineWidth = 2.4; c.lineCap = 'round';
+      function fus(yOff, fat) {
+        c.beginPath(); c.ellipse(sx + 20, sy + yOff, 17, fat, 0, 0, 7); c.fill();
+        c.fillStyle = acc; c.fillRect(sx + 4, sy + yOff + fat * 0.25, 32, 2.6); c.fillStyle = cream;
+      }
+      function wing(wx, wy, len, ang) {
+        c.save(); c.translate(sx + wx, sy + wy); c.rotate(ang);
+        c.fillRect(-len / 2, -1.7, len, 3.4); c.restore();
+      }
+      if (pl.shape === 'heron') {
+        fus(-3, 4.2); wing(19, -11, 30, -0.1);                    /* parasol wing */
+        c.strokeStyle = cream; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(sx + 14, sy - 6); c.lineTo(sx + 16, sy - 11);
+        c.moveTo(sx + 24, sy - 6); c.lineTo(sx + 23, sy - 11); c.stroke();
+        c.fillStyle = acc;                                        /* twin floats */
+        c.beginPath(); c.ellipse(sx + 19, sy + 8, 16, 2.8, 0, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(sx + 21, sy + 12.5, 14, 2.4, 0, 0, 7); c.fill();
+        c.fillRect(sx + 35, sy - 11, 3.4, 9);                     /* fin */
+      } else if (pl.shape === 'swift') {
+        fus(-2, 4); wing(18, 3.5, 27, 0.32);                      /* low swept wing */
+        c.beginPath(); c.arc(sx + 17, sy - 7.5, 5.4, Math.PI, 0); c.fill(); /* bubble */
+        c.save(); c.translate(sx + 36, sy - 4); c.rotate(-0.7);   /* V-tail */
+        c.fillRect(-1.6, -9, 3.2, 10); c.restore();
+        c.fillStyle = acc;
+        c.beginPath(); c.ellipse(sx + 13, sy + 8.5, 5.4, 3, 0, 0, 7); c.fill(); /* spat */
+      } else if (pl.shape === 'freighter') {
+        fus(-2, 6.4); wing(19, -8.5, 32, -0.06);                  /* shoulder wing */
+        c.fillStyle = acc;                                        /* twin nacelles */
+        c.beginPath(); c.ellipse(sx + 13, sy - 3.5, 8.5, 3.1, 0, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(sx + 16, sy + 2.5, 8, 2.8, 0, 0, 7); c.fill();
+        c.fillStyle = cream;
+        c.fillRect(sx + 34.5, sy - 13, 3.2, 8); c.fillRect(sx + 38.5, sy - 11, 3, 7); /* twin fins */
+        c.fillStyle = '#22262a';
+        c.beginPath(); c.arc(sx + 15, sy + 9.5, 2.7, 0, 7); c.arc(sx + 23, sy + 9.5, 2.7, 0, 7); c.fill();
+      } else {
+        fus(-2, 4.6); wing(18, -9.5, 29, -0.08);                  /* high wing */
+        c.fillRect(sx + 15, sy - 8, 9, 4.6);                      /* cabin */
+        c.fillStyle = acc; c.fillRect(sx + 35, sy - 12, 4, 10);   /* fin */
+        c.beginPath(); c.ellipse(sx + 14, sy + 8.5, 5.6, 3.1, 0, 0, 7); c.fill(); /* spat */
+        c.beginPath(); c.arc(sx + 36.5, sy + 5.5, 2.2, 0, 7); c.fill();
+      }
+      c.strokeStyle = 'rgba(246,238,218,0.85)'; c.lineWidth = 1.7; /* prop */
+      c.beginPath(); c.moveTo(sx + 2.5, sy - 10); c.lineTo(sx + 2.5, sy + 4); c.stroke();
+    })();
     ui.text(c, pl.name, x + 72, y + 34, 'bold 19px Georgia, serif', LP.INK);
     ui.tracked(c, pl.role, x + 73, y + 52, 'bold 9.5px Arial', '#7a6440', 'left', 1.2);
     ui.text(c, pl.note, x + 14, y + 74, 'italic 13px Georgia, serif', '#5a4a30');
@@ -154,24 +284,22 @@ LP.drawGarage = function (c) {
     }
     S.buttons.push({ x: x, y: y, w: w, h: h, action: 'preview-plane', data: i });
   });
-  /* centre showcase frame + nameplate */
+  /* centre showcase frame + nameplate centred at the top of the frame */
   c.strokeStyle = 'rgba(201,164,92,0.85)'; c.lineWidth = 2;
   c.strokeRect(344, 126, 592, 470);
-  ui.rect(c, 472, 126, 336, 30, 'rgba(13,30,31,0.92)', 'rgba(201,164,92,0.8)', 1.2);
-  ui.tracked(c, 'SHOWCASE — LIVE TURNTABLE PREVIEW', 640, 146, 'bold 11.5px Arial', '#f6d488', 'center', 1.8);
-  ui.plate(c, 362, 468, 330, 86);
-  ui.text(c, preview.name, 384, 508, 'bold 31px Georgia, serif', LP.CREAM);
-  ui.tracked(c, preview.role + (S.previewPlaneId === S.planeId ? ' · FITTED & READY' : ' · PREVIEW ONLY'),
-    386, 534, 'bold 11px Arial', '#d8b878', 'left', 1.6);
+  ui.plate(c, 472, 138, 336, 58);
+  ui.text(c, preview.name, 640, 168, 'bold 27px Georgia, serif', LP.CREAM, 'center');
+  ui.tracked(c, preview.role + (S.previewPlaneId === S.planeId ? ' · FITTED' : ' · PREVIEW ONLY'),
+    640, 188, 'bold 10.5px Arial', '#d8b878', 'center', 1.8);
   /* buy & fit */
   var buyLabel, buyAction = 'buy-plane';
-  if (S.previewPlaneId === S.planeId) buyLabel = 'FITTED — READY TO FLY';
+  if (S.previewPlaneId === S.planeId) buyLabel = 'FITTED — ' + preview.name.toUpperCase();
   else if (S.ownedPlanes[S.previewPlaneId]) buyLabel = 'FIT THE ' + preview.name.toUpperCase();
   else buyLabel = 'BUY & FIT — ' + preview.price + ' STAMPS';
-  ui.button(c, 344, 610, 592, 52, buyLabel, buyAction, { red: true, fontSize: 18 });
+  ui.button(c, 344, 606, 592, 50, buyLabel, buyAction, { red: true, fontSize: 18 });
   if (S.garageMsg) {
-    ui.rect(c, 344, 566, 592, 34, 'rgba(13,30,31,0.92)', 'rgba(201,164,92,0.8)', 1.2);
-    ui.tracked(c, S.garageMsg, 640, 588, 'bold 12.5px Arial', '#f6d488', 'center', 1.2);
+    ui.rect(c, 344, 562, 592, 34, 'rgba(13,30,31,0.92)', 'rgba(201,164,92,0.8)', 1.2);
+    ui.tracked(c, S.garageMsg, 640, 584, 'bold 12.5px Arial', '#f6d488', 'center', 1.2);
   }
   /* walkaround + performance */
   ui.paper(c, 952, 126, 292, 470);
@@ -192,7 +320,7 @@ LP.drawGarage = function (c) {
     c.strokeStyle = 'rgba(90,72,44,0.35)'; c.lineWidth = 1;
     c.beginPath(); c.moveTo(974, ry + 9); c.lineTo(1224, ry + 9); c.stroke();
   });
-  ui.tracked(c, 'PREVIEW — ' + preview.name.toUpperCase(), 974, 398, 'bold 10.5px Arial', LP.RED, 'left', 1.4);
+  ui.tracked(c, 'PREVIEW PERFORMANCE — ' + preview.name.toUpperCase(), 974, 398, 'bold 10.5px Arial', LP.RED, 'left', 1.2);
   var pst = LP.stats(S.previewPlaneId), fst = LP.stats(S.planeId);
   var bars = [
     ['POWER', pst.power, fst.power, '×' + pst.power.toFixed(2), pst.power - fst.power, 1.45],
@@ -205,7 +333,7 @@ LP.drawGarage = function (c) {
     var by = 420 + i * 30;
     ui.tracked(c, bar[0], 974, by + 4, 'bold 11px Arial', '#5a4a30', 'left', 1.4);
     ui.rect(c, 1046, by - 8, 86, 13, '#ddd0ac', '#a68a58', 1);
-    c.fillStyle = LP.RED;
+    c.fillStyle = S.previewPlaneId === S.planeId ? LP.TEAL : LP.RED;
     c.fillRect(1047, by - 7, 84 * LP.clamp(bar[1] / bar[5], 0, 1), 11);
     ui.text(c, bar[3], 1140, by + 4, 'bold 13.5px "Courier New", monospace', LP.INK);
     var d = bar[4];
@@ -214,12 +342,17 @@ LP.drawGarage = function (c) {
         1224, by + 4, 'bold 13px "Courier New", monospace', d > 0 ? LP.TEAL : LP.RED, 'right');
     }
   });
-  ui.text(c, 'Previewing the ' + preview.name + ' — fitted', 974, 576, 'italic 13px Georgia, serif', '#5a4a30');
-  ui.text(c, 'plane is the ' + fitted.name + '.', 974, 592, 'italic 13px Georgia, serif', '#5a4a30');
-  /* bottom nav */
-  ui.button(c, 36, 610, 292, 52, 'TITLE', 'title');
-  ui.button(c, 952, 610, 292, 52, 'FLY SORTIE ' + (S.selectedSortie + 1), 'fly', { red: true, fontSize: 16 });
-  ui.button(c, 344, 672, 592, 38, 'REFITS — 18 FITTED PARTS', 'refits', { fontSize: 14 });
+  if (S.previewPlaneId === S.planeId) {
+    ui.text(c, 'Click a plane to preview it on the', 974, 576, 'italic 13px Georgia, serif', '#5a4a30');
+    ui.text(c, 'showcase stage.', 974, 592, 'italic 13px Georgia, serif', '#5a4a30');
+  } else {
+    ui.text(c, 'Previewing the ' + preview.name + ' — fitted', 974, 576, 'italic 13px Georgia, serif', '#5a4a30');
+    ui.text(c, 'plane is the ' + fitted.name + '.', 974, 592, 'italic 13px Georgia, serif', '#5a4a30');
+  }
+  /* bottom nav row, aligned under the three columns */
+  ui.button(c, 36, 664, 292, 42, 'TITLE', 'title', { fontSize: 15 });
+  ui.button(c, 344, 664, 592, 42, 'REFITS — 18 FITTED PARTS', 'refits', { fontSize: 15 });
+  ui.button(c, 952, 664, 292, 42, 'FLY SORTIE ' + (S.selectedSortie + 1), 'fly', { red: true, fontSize: 15 });
 };
 
 LP.drawRefits = function (c) {

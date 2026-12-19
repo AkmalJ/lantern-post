@@ -258,44 +258,73 @@ LP.drawFlightHUD = function (c) {
       : 'WIND — ' + front.name.toUpperCase() + ' ' + front.dir + ' ' + Math.round(S.windKt) + ' KT',
     clX + clW / 2, clY + clH - 11, 'bold 10px Arial', '#f6d488', 'center', 1.1);
 
-  /* ---- valley chart ---- */
+  /* ---- valley chart: clean survey paper, two stepped green hill
+     masses, pale valley floor, thick teal river, thick dashed red
+     route DEP -> gates 1-6 -> ARR, numbered diamond gates ---- */
   var chW = cockpit ? 232 : 302, chH = cockpit ? 196 : 194, chX = 18, chY = 596 - chH - 2;
   ui.paper(c, chX, chY, chW, chH);
   ui.tracked(c, 'VALLEY CHART', chX + 14, chY + 20, 'bold 11px Arial', LP.INK, 'left', 2);
   ui.tracked(c, 'S.' + (S.sortieIdx + 1), chX + chW - 14, chY + 20, 'bold 11px Arial', LP.RED, 'right', 1.4);
-  var mapX = function (wx) { return chX + 16 + (wx + 720) / 1440 * (chW - 32); };
-  var mapZ = function (wz) { return chY + 30 + (420 - wz) / 3200 * (chH - 62); };
+  /* markers clamped inside the chart inset, however wide the course */
+  var mapX = function (wx) {
+    return LP.clamp(chX + 18 + (wx + 720) / 1440 * (chW - 36), chX + 16, chX + chW - 16);
+  };
+  var mapZ = function (wz) {
+    return LP.clamp(chY + 32 + (420 - wz) / 3200 * (chH - 66), chY + 34, chY + chH - 36);
+  };
   c.save(); c.beginPath(); c.rect(chX + 8, chY + 26, chW - 16, chH - 54); c.clip();
-  c.fillStyle = '#e3d3ac'; c.fillRect(chX + 8, chY + 26, chW - 16, chH - 54);
-  /* terrace bands + forest speckle on the ridges */
-  for (var band = 0; band < 7; band++) {
-    c.fillStyle = band % 2 ? 'rgba(122,146,84,0.35)' : 'rgba(160,164,96,0.3)';
-    c.fillRect(chX + 8, chY + 26 + band * 24, 52, 24);
-    c.fillRect(chX + chW - 60, chY + 26 + band * 24, 52, 24);
-  }
-  var rngC = LP.makeRng(42);
-  c.fillStyle = 'rgba(52,96,62,0.75)';
-  for (var sp = 0; sp < 90; sp++) {
-    var sx = rngC() < 0.5 ? chX + 12 + rngC() * 46 : chX + chW - 58 + rngC() * 46;
-    c.beginPath(); c.arc(sx, chY + 30 + rngC() * (chH - 64), 1.8, 0, 7); c.fill();
-  }
-  /* river with sand edge + flow chevrons */
-  c.strokeStyle = '#d9c08a'; c.lineWidth = 7; c.beginPath();
-  for (var rz = 420; rz >= -2780; rz -= 120) {
-    var rx = mapX(LP.riverX(rz)), ry = mapZ(rz);
-    if (rz === 420) c.moveTo(rx, ry); else c.lineTo(rx, ry);
-  }
-  c.stroke();
-  c.strokeStyle = '#3d7f96'; c.lineWidth = 4.4; c.stroke();
-  c.strokeStyle = 'rgba(240,250,250,0.8)'; c.lineWidth = 1.4;
-  [-500, -1200, -1900].forEach(function (rz2) {
-    var cx2 = mapX(LP.riverX(rz2)), cy2 = mapZ(rz2);
-    c.beginPath(); c.moveTo(cx2 - 4, cy2 - 4); c.lineTo(cx2, cy2 + 2); c.lineTo(cx2 + 4, cy2 - 4); c.stroke();
+  c.fillStyle = '#efe6c8'; c.fillRect(chX + 8, chY + 26, chW - 16, chH - 54);
+  /* two hill masses: stepped green wash, terrace lines parallel to the
+     valley edge, one clean ridge line each side */
+  var hillEdge = function (side, inset) {
+    var pts = [], steps = 9;
+    for (var i = 0; i <= steps; i++) {
+      var f = i / steps;
+      var bulge = Math.sin(f * Math.PI * 2.1 + (side < 0 ? 0.4 : 2.2)) * chW * 0.055
+        + Math.sin(f * Math.PI * 5.3) * chW * 0.018;
+      var ex = side < 0
+        ? chX + 8 + chW * 0.30 - inset + bulge
+        : chX + chW - 8 - chW * 0.30 + inset - bulge;
+      pts.push([ex, chY + 26 + f * (chH - 54)]);
+    }
+    return pts;
+  };
+  [-1, 1].forEach(function (side) {
+    var washes = ['rgba(126,158,92,0.55)', 'rgba(104,140,80,0.6)', 'rgba(82,120,68,0.65)'];
+    for (var layer = 0; layer < 3; layer++) {
+      var edge = hillEdge(side, layer * chW * 0.075);
+      c.fillStyle = washes[layer];
+      c.beginPath();
+      if (side < 0) {
+        c.moveTo(chX + 8, chY + 26);
+        edge.forEach(function (p) { c.lineTo(p[0], p[1]); });
+        c.lineTo(chX + 8, chY + chH - 28);
+      } else {
+        c.moveTo(chX + chW - 8, chY + 26);
+        edge.forEach(function (p) { c.lineTo(p[0], p[1]); });
+        c.lineTo(chX + chW - 8, chY + chH - 28);
+      }
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(74,104,58,0.75)'; c.lineWidth = layer === 0 ? 1.8 : 1.2;
+      c.beginPath();
+      edge.forEach(function (p, i) { if (i === 0) c.moveTo(p[0], p[1]); else c.lineTo(p[0], p[1]); });
+      c.stroke();
+    }
   });
-  /* route: dashed red with paper halo, dep -> gates -> arr */
+  /* thick teal river with a pale halo, winding down the valley */
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  [['rgba(246,240,216,0.95)', 9], ['#2e7d8c', 5.6], ['rgba(140,205,210,0.65)', 2]].forEach(function (style) {
+    c.strokeStyle = style[0]; c.lineWidth = style[1]; c.beginPath();
+    for (var rz = 420; rz >= -2780; rz -= 100) {
+      var rx = mapX(LP.riverX(rz)), ry = mapZ(rz);
+      if (rz === 420) c.moveTo(rx, ry); else c.lineTo(rx, ry);
+    }
+    c.stroke();
+  });
+  /* route: thick dashed red with paper halo, DEP -> gates 1-6 -> ARR */
   var routePts = [[0, LP.DEP.z]].concat(S.gates.map(function (g) { return [g.x, g.z]; }), [[0, LP.ARR.z]]);
-  [['rgba(246,238,218,0.9)', 5], ['#a63a2e', 2.4]].forEach(function (style) {
-    c.strokeStyle = style[0]; c.lineWidth = style[1]; c.setLineDash([6, 4]); c.beginPath();
+  [['rgba(250,244,222,0.95)', 6.4], ['#b03327', 3.4]].forEach(function (style) {
+    c.strokeStyle = style[0]; c.lineWidth = style[1]; c.setLineDash([7, 4.5]); c.beginPath();
     routePts.forEach(function (pt, i) {
       var px = mapX(pt[0]), py = mapZ(pt[1]);
       if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
@@ -308,54 +337,66 @@ LP.drawFlightHUD = function (c) {
     c.save(); c.translate(mapX(dr.x), mapZ(dr.z)); c.rotate(Math.PI / 4);
     c.fillRect(-4.5, -4.5, 9, 9); c.restore();
   });
-  /* gates numbered, next one pulsing */
+  /* gates as big numbered diamonds: passed teal, next red with a
+     pulsing ring, ahead amber */
   var next = LP.nextGate();
   S.gates.forEach(function (g) {
     var gx = mapX(g.x), gy = mapZ(g.z);
     if (g === next) {
-      c.strokeStyle = 'rgba(214,84,62,' + (0.55 + Math.sin(S.time * 4) * 0.35) + ')'; c.lineWidth = 2.4;
-      c.beginPath(); c.arc(gx, gy, 10 + Math.sin(S.time * 4) * 2, 0, 7); c.stroke();
+      c.strokeStyle = 'rgba(200,52,40,' + (0.6 + Math.sin(S.time * 4) * 0.35) + ')'; c.lineWidth = 2.6;
+      c.beginPath(); c.arc(gx, gy, 12.5 + Math.sin(S.time * 4) * 2, 0, 7); c.stroke();
     }
-    c.fillStyle = g.state === 'passed' ? LP.TEAL : g.state === 'missed' ? '#9a948a' : '#f2b25c';
-    c.beginPath(); c.arc(gx, gy, 6.4, 0, 7); c.fill();
-    c.strokeStyle = '#6a5636'; c.lineWidth = 1.2; c.stroke();
-    ui.text(c, String(g.idx + 1), gx, gy + 3.6, 'bold 10px Arial', LP.INK, 'center');
+    c.save(); c.translate(gx, gy); c.rotate(Math.PI / 4);
+    c.fillStyle = g === next ? '#c83428'
+      : g.state === 'passed' ? LP.TEAL : g.state === 'missed' ? '#9a948a' : '#f0a83e';
+    c.fillRect(-7.2, -7.2, 14.4, 14.4);
+    c.strokeStyle = '#fff6e0'; c.lineWidth = 1.8; c.strokeRect(-7.2, -7.2, 14.4, 14.4);
+    c.restore();
+    ui.text(c, String(g.idx + 1), gx, gy + 4, 'bold 11px Arial', '#fffaf0', 'center');
   });
-  /* strip labels on paper backing, inside the border */
+  /* strip labels on paper backing, clamped inside the border */
   [[0, LP.DEP.z, 'DEP 18'], [0, LP.ARR.z, 'ARR 36']].forEach(function (lab) {
-    var lx = mapX(lab[0]), ly = mapZ(lab[1]);
-    ui.rect(c, lx - 27, ly - 9, 54, 17, 'rgba(246,238,218,0.92)', '#8a6f42', 1);
-    ui.tracked(c, lab[2], lx, ly + 3.5, 'bold 10.5px Arial', LP.INK, 'center', 1);
-    c.fillStyle = LP.INK; c.fillRect(lx - 2, ly + (lab[2] === 'DEP 18' ? -22 : 11), 4, 12);
+    var lx = LP.clamp(mapX(lab[0]) + 34, chX + 40, chX + chW - 40);
+    var ly = LP.clamp(mapZ(lab[1]), chY + 42, chY + chH - 44);
+    ui.rect(c, lx - 29, ly - 10, 58, 19, 'rgba(250,244,222,0.96)', '#8a6f42', 1.2);
+    ui.tracked(c, lab[2], lx, ly + 4, 'bold 11px Arial', LP.INK, 'center', 1.2);
+    c.fillStyle = LP.INK;
+    c.fillRect(mapX(lab[0]) - 2.2, mapZ(lab[1]) - 7, 4.4, 14);              /* strip tick */
   });
-  /* wind arrow + kt on its own plate */
-  var wax = chX + chW - 52, way = chY + 44;
-  ui.rect(c, wax - 30, way - 13, 60, 24, 'rgba(246,238,218,0.92)', '#8a6f42', 1);
+  /* wind arrow + KT on its own plate, inside the border */
+  var wax = chX + chW - 52, way = chY + 46;
+  ui.rect(c, wax - 31, way - 14, 62, 26, 'rgba(250,244,222,0.96)', '#8a6f42', 1.2);
   var wdir = S.windDirSign;
   c.strokeStyle = LP.INK; c.lineWidth = 2;
   c.beginPath(); c.moveTo(wax - 22 * wdir, way - 1); c.lineTo(wax + 6 * wdir, way - 1); c.stroke();
   c.beginPath(); c.moveTo(wax + 12 * wdir, way - 1); c.lineTo(wax + 3 * wdir, way - 5.5);
   c.lineTo(wax + 3 * wdir, way + 3.5); c.closePath(); c.fillStyle = LP.INK; c.fill();
-  ui.text(c, Math.round(S.windKt) + 'kt', wax + 19, way + 3.5, 'bold 10.5px Arial', LP.INK, 'center');
-  /* plane marker with halo + heading tick */
+  ui.text(c, Math.round(S.windKt) + ' KT', wax + 17, way + 4, 'bold 10.5px Arial', LP.INK, 'center');
+  /* plane marker: white halo, red arrow, heading tick */
   var pmx = mapX(p.x), pmy = mapZ(p.z);
-  c.fillStyle = 'rgba(246,238,218,0.85)';
-  c.beginPath(); c.arc(pmx, pmy, 10, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,250,238,0.92)';
+  c.beginPath(); c.arc(pmx, pmy, 11.5, 0, 7); c.fill();
+  c.strokeStyle = '#b03327'; c.lineWidth = 1.8; c.stroke();
   c.save(); c.translate(pmx, pmy); c.rotate(p.heading);
   c.fillStyle = LP.RED;
-  c.beginPath(); c.moveTo(0, -9); c.lineTo(5.5, 6); c.lineTo(0, 3); c.lineTo(-5.5, 6); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(0, -9.5); c.lineTo(6, 6.5); c.lineTo(0, 3.2); c.lineTo(-6, 6.5); c.closePath(); c.fill();
+  c.strokeStyle = '#7c241c'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(0, -9.5); c.lineTo(0, -14); c.stroke();
   c.restore();
   c.restore();
-  /* scale bar, labels on their ticks */
-  var scY = chY + chH - 16;
-  c.strokeStyle = LP.INK; c.lineWidth = 1.6;
-  c.beginPath(); c.moveTo(chX + 34, scY); c.lineTo(chX + 34 + (chW - 90), scY); c.stroke();
+  /* scale bar + north arrow, neat inside the border */
+  var scY = chY + chH - 15;
+  c.strokeStyle = LP.INK; c.lineWidth = 1.8;
+  c.beginPath(); c.moveTo(chX + 40, scY); c.lineTo(chX + 40 + (chW - 104), scY); c.stroke();
   [[0, '0'], [0.5, '1 KM'], [1, '2']].forEach(function (tick) {
-    var tx = chX + 34 + tick[0] * (chW - 90);
-    c.beginPath(); c.moveTo(tx, scY - 4); c.lineTo(tx, scY + 4); c.stroke();
-    ui.text(c, tick[1], tx, scY - 7, 'bold 9.5px Arial', LP.INK, 'center');
+    var tx = chX + 40 + tick[0] * (chW - 104);
+    c.beginPath(); c.moveTo(tx, scY - 4.5); c.lineTo(tx, scY + 4.5); c.stroke();
+    ui.text(c, tick[1], tx, scY - 8, 'bold 9.5px Arial', LP.INK, 'center');
   });
-  ui.text(c, 'N ↑', chX + 16, scY + 3, 'bold 10.5px Arial', LP.INK);
+  c.fillStyle = LP.INK;
+  c.beginPath(); c.moveTo(chX + 20, scY - 12); c.lineTo(chX + 25, scY + 2);
+  c.lineTo(chX + 20, scY - 1.5); c.lineTo(chX + 15, scY + 2); c.closePath(); c.fill();
+  ui.text(c, 'N', chX + 20, scY + 13, 'bold 10.5px Arial', LP.INK, 'center');
 
   /* ---- airframe blueprint + pouches aboard ---- */
   var afW = cockpit ? 204 : 240, afH = cockpit ? 186 : 212, afX = 1262 - afW, afY = 96;

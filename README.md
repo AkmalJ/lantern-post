@@ -1,5 +1,9 @@
 # LANTERN POST — 12 dawn-mail sorties, 72 lantern gates, 6 wind fronts, 24 mail jobs, 4 mail planes, 18 refits, 12 feats, 12 decisions
 
+[![make.fun competition](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/c/best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/AkmalJ/lantern-post/rank.svg)](https://make.fun/c/best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/AkmalJ/lantern-post/reward.svg)](https://make.fun/c/best-flight-game-20261219-1200)
+
 Thread the giant lanterns and drop the mail before they go out.
 
 You fly the dawn mail up a terraced valley. Every sortie starts parked on

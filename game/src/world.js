@@ -445,9 +445,9 @@ LP.PALETTES = {
     sunGlow: [255, 128, 66], cloud: [216, 170, 170]
   },
   showroom: {
-    sunDir: [0.35, 0.75, 0.85], sunCol: [1.05, 0.95, 0.78], amb: [0.62, 0.66, 0.68],
-    fog: [0.07, 0.16, 0.17], fogNear: 900, fogFar: 3000,
-    skyTop: [10, 34, 38], skyMid: [14, 44, 48], skyHorizon: [18, 54, 56],
-    sunGlow: [255, 220, 170], cloud: [30, 70, 74]
+    sunDir: [0.3, 0.72, 0.9], sunCol: [1.12, 0.98, 0.78], amb: [0.72, 0.76, 0.74],
+    fog: [0.05, 0.14, 0.14], fogNear: 900, fogFar: 3000,
+    skyTop: [8, 30, 32], skyMid: [12, 42, 44], skyHorizon: [16, 52, 50],
+    sunGlow: [255, 220, 170], cloud: [26, 64, 62]
   }
 };
